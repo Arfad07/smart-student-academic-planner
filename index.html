@@ -1,71 +1,116 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Smart Student Academic Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="bg-glow"></div>
+
   <header class="topbar">
     <div class="brand">
-      <span class="logo">🎓</span>
+      <div class="logo-box">🎓</div>
       <div>
-        <h1>Smart Student Academic Planner</h1>
-        <p>Sem-End Web Dev Project • USN: 2392608162</p>
+        <h1>Smart Academic Planner</h1>
+        <p>Semester Dashboard • USN: <strong>2392608162</strong></p>
       </div>
     </div>
     <div class="header-actions">
-      <button id="seedBtn" class="btn btn-secondary">Load Sample Data</button>
-      <button id="clearBtn" class="btn btn-danger-outline">Reset</button>
+      <button id="themeToggle" class="btn btn-ghost" title="Toggle Dark/Light Mode">🌙 Dark</button>
+      <button id="seedBtn" class="btn btn-soft">✨ Load Demo Data</button>
+      <button id="clearBtn" class="btn btn-danger-ghost">Reset</button>
     </div>
   </header>
 
-  <nav class="tabs">
-    <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
-    <button class="tab-btn" data-tab="tasks">Assignments & Exams</button>
-    <button class="tab-btn" data-tab="attendance">Subjects & Attendance</button>
-    <button class="tab-btn" data-tab="focus">Study Timer & CGPA</button>
+  <nav class="nav-wrap">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="dashboard">📊 Overview</button>
+      <button class="tab-btn" data-tab="tasks">📝 Tasks & Exams</button>
+      <button class="tab-btn" data-tab="attendance">📚 Attendance</button>
+      <button class="tab-btn" data-tab="timetable">🗓️ Timetable</button>
+      <button class="tab-btn" data-tab="focus">⏱️ Focus & SGPA</button>
+    </div>
   </nav>
 
   <main class="container">
+    <!-- OVERVIEW TAB -->
     <section id="dashboard" class="tab-panel active">
+      <div class="hero-banner">
+        <div>
+          <span class="pill">Academic Term 2026</span>
+          <h2>Stay ahead of every deadline, lecture & exam.</h2>
+          <p id="todayDateLabel">Loading date...</p>
+        </div>
+        <div class="hero-progress">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 100 100" class="progress-ring">
+              <circle cx="50" cy="50" r="42" class="ring-bg" />
+              <circle cx="50" cy="50" r="42" class="ring-fill" id="completionRing" />
+            </svg>
+            <span id="completionPct" class="ring-text">0%</span>
+          </div>
+          <span class="ring-caption">Task Completion</span>
+        </div>
+      </div>
+
       <div class="stats-grid">
         <div class="stat-card">
-          <span class="stat-label">Pending Tasks</span>
+          <div class="stat-top">
+            <span class="stat-label">Pending Tasks</span>
+            <span class="stat-icon blue">📌</span>
+          </div>
           <strong id="statPending" class="stat-value">0</strong>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Completed</span>
+          <div class="stat-top">
+            <span class="stat-label">Completed</span>
+            <span class="stat-icon green">✅</span>
+          </div>
           <strong id="statCompleted" class="stat-value">0</strong>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Next Exam Countdown</span>
+          <div class="stat-top">
+            <span class="stat-label">Next Exam</span>
+            <span class="stat-icon amber">⏳</span>
+          </div>
           <strong id="statNextExam" class="stat-value">—</strong>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Overall Attendance</span>
+          <div class="stat-top">
+            <span class="stat-label">Avg Attendance</span>
+            <span class="stat-icon purple">🎯</span>
+          </div>
           <strong id="statAttendance" class="stat-value">0%</strong>
         </div>
       </div>
 
       <div class="two-col">
         <div class="card">
-          <h2>Upcoming Deadlines (Next 7 Days)</h2>
+          <div class="card-head">
+            <h3>🔥 Upcoming Deadlines (Next 7 Days)</h3>
+          </div>
           <ul id="upcomingList" class="clean-list"></ul>
         </div>
         <div class="card">
-          <h2>Attendance Alerts (&lt; 75%)</h2>
+          <div class="card-head">
+            <h3>⚠️ Attendance Alerts (&lt; 75%)</h3>
+          </div>
           <ul id="attendanceAlertList" class="clean-list"></ul>
         </div>
       </div>
     </section>
 
+    <!-- TASKS & EXAMS TAB -->
     <section id="tasks" class="tab-panel">
       <div class="card">
-        <h2>Add Assignment / Exam</h2>
+        <h3>➕ Add Assignment, Exam or Project</h3>
         <form id="taskForm" class="form-grid">
-          <input type="text" id="taskTitle" placeholder="Title (e.g., DBMS Lab Record)" required />
+          <input type="text" id="taskTitle" placeholder="Task title (e.g., DBMS Lab Record)" required />
           <input type="text" id="taskSubject" placeholder="Subject (e.g., DBMS)" required />
           <select id="taskType">
             <option value="Assignment">Assignment</option>
@@ -73,19 +118,19 @@
             <option value="Project">Project</option>
           </select>
           <select id="taskPriority">
-            <option value="High">High Priority</option>
-            <option value="Medium" selected>Medium Priority</option>
-            <option value="Low">Low Priority</option>
+            <option value="High">🔴 High Priority</option>
+            <option value="Medium" selected>🟡 Medium Priority</option>
+            <option value="Low">🟢 Low Priority</option>
           </select>
           <input type="date" id="taskDate" required />
-          <button type="submit" class="btn btn-primary">+ Add Item</button>
+          <button type="submit" class="btn btn-primary">Add Task</button>
         </form>
       </div>
 
       <div class="card">
         <div class="row-between">
-          <h2>All Tasks & Exams</h2>
-          <select id="filterStatus">
+          <h3>📋 Your Task Board</h3>
+          <select id="filterStatus" class="compact-select">
             <option value="All">All Items</option>
             <option value="Pending">Pending Only</option>
             <option value="Completed">Completed Only</option>
@@ -95,38 +140,70 @@
       </div>
     </section>
 
+    <!-- ATTENDANCE TAB -->
     <section id="attendance" class="tab-panel">
       <div class="card">
-        <h2>Add Subject</h2>
+        <h3>➕ Register Subject</h3>
         <form id="subjectForm" class="form-grid">
-          <input type="text" id="subName" placeholder="Subject Name (e.g., Web Technologies)" required />
+          <input type="text" id="subName" placeholder="Subject (e.g., Web Technologies)" required />
           <input type="number" id="subCredits" placeholder="Credits (e.g., 4)" min="1" max="10" required />
-          <input type="number" id="subAttended" placeholder="Classes Attended" min="0" required />
-          <input type="number" id="subTotal" placeholder="Total Classes Held" min="1" required />
-          <button type="submit" class="btn btn-primary">+ Add Subject</button>
+          <input type="number" id="subAttended" placeholder="Attended" min="0" required />
+          <input type="number" id="subTotal" placeholder="Total Held" min="1" required />
+          <button type="submit" class="btn btn-primary">Add Subject</button>
         </form>
       </div>
       <div id="subjectGrid" class="subject-grid"></div>
     </section>
 
+    <!-- TIMETABLE TAB -->
+    <section id="timetable" class="tab-panel">
+      <div class="card">
+        <h3>➕ Add Class Slot</h3>
+        <form id="timetableForm" class="form-grid">
+          <select id="ttDay">
+            <option value="Monday">Monday</option>
+            <option value="Tuesday">Tuesday</option>
+            <option value="Wednesday">Wednesday</option>
+            <option value="Thursday">Thursday</option>
+            <option value="Friday">Friday</option>
+            <option value="Saturday">Saturday</option>
+          </select>
+          <input type="text" id="ttTime" placeholder="Time (e.g., 09:00 - 10:00)" required />
+          <input type="text" id="ttSubject" placeholder="Subject Name" required />
+          <input type="text" id="ttRoom" placeholder="Room / Lab (e.g., Lab 302)" required />
+          <button type="submit" class="btn btn-primary">Add Slot</button>
+        </form>
+      </div>
+      <div id="timetableGrid" class="timetable-grid"></div>
+    </section>
+
+    <!-- FOCUS & SGPA TAB -->
     <section id="focus" class="tab-panel">
       <div class="two-col">
         <div class="card center-box">
-          <h2>Pomodoro Focus Timer</h2>
+          <h3>⏱️ Deep Focus Pomodoro</h3>
+          <div class="mode-pills">
+            <button class="mode-btn active" data-mins="25">Focus (25m)</button>
+            <button class="mode-btn" data-mins="5">Short Break (5m)</button>
+            <button class="mode-btn" data-mins="15">Long Break (15m)</button>
+          </div>
           <div id="timerDisplay" class="timer-display">25:00</div>
           <div class="btn-row">
-            <button id="startTimerBtn" class="btn btn-primary">Start</button>
-            <button id="pauseTimerBtn" class="btn btn-secondary">Pause</button>
-            <button id="resetTimerBtn" class="btn btn-danger-outline">Reset</button>
+            <button id="startTimerBtn" class="btn btn-primary">▶ Start</button>
+            <button id="pauseTimerBtn" class="btn btn-soft">⏸ Pause</button>
+            <button id="resetTimerBtn" class="btn btn-danger-ghost">↺ Reset</button>
           </div>
-          <p class="muted">25 min deep focus • 5 min break</p>
+          <p class="muted">Stay distraction-free during study sprints.</p>
         </div>
 
         <div class="card">
-          <h2>Quick SGPA Estimator</h2>
-          <p class="muted">Calculates weighted SGPA from your added subjects and expected grade points (out of 10).</p>
+          <h3>🎓 Weighted SGPA Estimator</h3>
+          <p class="muted" style="margin-bottom: 1rem;">Adjust expected grade points (0–10) for each subject.</p>
           <div id="sgpaInputs" class="sgpa-list"></div>
-          <div class="sgpa-result">Estimated SGPA: <strong id="sgpaOutput">0.00</strong></div>
+          <div class="sgpa-box">
+            <span>Projected SGPA</span>
+            <strong id="sgpaOutput">0.00</strong>
+          </div>
         </div>
       </div>
     </section>

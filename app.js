@@ -1,9 +1,28 @@
-const STORAGE_KEY = "smart_academic_planner_v1";
+const STORAGE_KEY = "smart_academic_planner_v2";
+const THEME_KEY = "smart_planner_theme";
 
 let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
   tasks: [],
-  subjects: []
+  subjects: [],
+  timetable: []
 };
+
+// Theme Handling
+const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+document.documentElement.setAttribute("data-theme", savedTheme);
+const themeBtn = document.getElementById("themeToggle");
+themeBtn.textContent = savedTheme === "dark" ? "☀️ Light" : "🌙 Dark";
+
+themeBtn.addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem(THEME_KEY, next);
+  themeBtn.textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
+});
+
+document.getElementById("todayDateLabel").textContent = new Date().toLocaleDateString("en-IN", {
+  weekday: "long", day: "numeric", month: "long", year: "numeric"
+});
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -17,6 +36,7 @@ function daysUntil(dateStr) {
   return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
 }
 
+// Tabs
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn, .tab-panel").forEach(el => el.classList.remove("active"));
@@ -25,6 +45,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
+// Forms
 document.getElementById("taskForm").addEventListener("submit", e => {
   e.preventDefault();
   state.tasks.push({
@@ -44,10 +65,7 @@ document.getElementById("subjectForm").addEventListener("submit", e => {
   e.preventDefault();
   const attended = Number(document.getElementById("subAttended").value);
   const total = Number(document.getElementById("subTotal").value);
-  if (attended > total) {
-    alert("Attended classes cannot exceed total classes.");
-    return;
-  }
+  if (attended > total) return alert("Attended classes cannot exceed total classes.");
   state.subjects.push({
     id: Date.now(),
     name: document.getElementById("subName").value.trim(),
@@ -55,6 +73,19 @@ document.getElementById("subjectForm").addEventListener("submit", e => {
     attended,
     total,
     gradePoint: 9
+  });
+  e.target.reset();
+  saveState();
+});
+
+document.getElementById("timetableForm").addEventListener("submit", e => {
+  e.preventDefault();
+  state.timetable.push({
+    id: Date.now(),
+    day: document.getElementById("ttDay").value,
+    time: document.getElementById("ttTime").value.trim(),
+    subject: document.getElementById("ttSubject").value.trim(),
+    room: document.getElementById("ttRoom").value.trim()
   });
   e.target.reset();
   saveState();
@@ -73,6 +104,11 @@ function deleteTask(id) {
   saveState();
 }
 
+function deleteSlot(id) {
+  state.timetable = state.timetable.filter(x => x.id !== id);
+  saveState();
+}
+
 function markClass(id, present) {
   const s = state.subjects.find(x => x.id === id);
   if (!s) return;
@@ -82,11 +118,17 @@ function markClass(id, present) {
 }
 
 function renderDashboard() {
+  const totalTasks = state.tasks.length;
   const pending = state.tasks.filter(t => !t.completed);
   const completed = state.tasks.filter(t => t.completed);
 
   document.getElementById("statPending").textContent = pending.length;
   document.getElementById("statCompleted").textContent = completed.length;
+
+  const pctDone = totalTasks ? Math.round((completed.length / totalTasks) * 100) : 0;
+  document.getElementById("completionPct").textContent = `${pctDone}%`;
+  const offset = 264 - (264 * pctDone) / 100;
+  document.getElementById("completionRing").style.strokeDashoffset = offset;
 
   const exams = pending
     .filter(t => t.type === "Exam" && daysUntil(t.date) >= 0)
@@ -106,8 +148,8 @@ function renderDashboard() {
     .sort((a, b) => new Date(a.date) - new Date(b.date));
 
   upcomingList.innerHTML = soon.length
-    ? soon.map(t => `<li><span><strong>${t.title}</strong> (${t.subject})</span><span>${daysUntil(t.date)}d left</span></li>`).join("")
-    : `<li class="muted">No deadlines in the next 7 days.</li>`;
+    ? soon.map(t => `<li><span><strong>${t.title}</strong> • <span class="muted">${t.subject}</span></span><span class="badge badge-${t.priority}">${daysUntil(t.date) === 0 ? "Today" : daysUntil(t.date) + "d left"}</span></li>`).join("")
+    : `<li class="muted">🎉 No urgent deadlines in the next 7 days.</li>`;
 
   const alertList = document.getElementById("attendanceAlertList");
   const lowSubs = state.subjects.filter(s => (s.attended / s.total) * 100 < 75);
@@ -115,9 +157,9 @@ function renderDashboard() {
     ? lowSubs.map(s => {
         const pct = Math.round((s.attended / s.total) * 100);
         const needed = Math.ceil((0.75 * s.total - s.attended) / 0.25);
-        return `<li><span><strong>${s.name}</strong> (${pct}%)</span><span>Attend next ${needed} class(es)</span></li>`;
+        return `<li><span><strong>${s.name}</strong> (${pct}%)</span><span class="badge badge-High">Attend next ${needed}</span></li>`;
       }).join("")
-    : `<li class="muted">All subjects are at or above 75% attendance.</li>`;
+    : `<li class="muted">✅ All subjects are safely at or above 75%.</li>`;
 }
 
 function renderTasks() {
@@ -134,17 +176,17 @@ function renderTasks() {
         return `
           <div class="task-item ${t.completed ? "done" : ""}">
             <div>
-              <strong>${t.title}</strong> • <span class="muted">${t.subject} (${t.type})</span><br/>
-              <small class="muted">Due: ${t.date} (${dueLabel})</small>
+              <strong class="task-title">${t.title}</strong> • <span class="muted">${t.subject} (${t.type})</span><br/>
+              <small class="muted">📅 ${t.date} (${dueLabel})</small>
             </div>
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span class="badge badge-${t.priority}">${t.priority}</span>
-              <button class="btn btn-secondary" onclick="toggleTask(${t.id})">${t.completed ? "Undo" : "Done"}</button>
-              <button class="btn btn-danger-outline" onclick="deleteTask(${t.id})">✕</button>
+              <button class="btn btn-soft btn-sm" onclick="toggleTask(${t.id})">${t.completed ? "Undo" : "✓ Done"}</button>
+              <button class="btn btn-danger-ghost btn-sm" onclick="deleteTask(${t.id})">✕</button>
             </div>
           </div>`;
       }).join("")
-    : `<p class="muted">No tasks added yet.</p>`;
+    : `<p class="muted">No tasks yet. Click "✨ Load Demo Data" in the top bar or add one above.</p>`;
 }
 
 function renderSubjects() {
@@ -154,26 +196,48 @@ function renderSubjects() {
         const pct = Math.round((s.attended / s.total) * 100);
         const bunkable = Math.floor((s.attended - 0.75 * s.total) / 0.75);
         const statusMsg = pct >= 75
-          ? `Safe: can skip ${Math.max(0, bunkable)} class(es)`
-          : `Shortage: attend next ${Math.ceil((0.75 * s.total - s.attended) / 0.25)} class(es)`;
+          ? `✅ Safe: can skip ${Math.max(0, bunkable)} class(es)`
+          : `⚠️ Shortage: attend next ${Math.ceil((0.75 * s.total - s.attended) / 0.25)} class(es)`;
         return `
-          <div class="card">
-            <div class="row-between">
+          <div class="card" style="margin-bottom:0;">
+            <div class="row-between" style="margin-bottom:0.4rem;">
               <h3>${s.name}</h3>
-              <span class="muted">${s.credits} Credits</span>
+              <span class="pill" style="background:var(--primary-soft);color:var(--primary);margin:0;">${s.credits} Cr</span>
             </div>
-            <strong>${pct}%</strong> <span class="muted">(${s.attended}/${s.total} classes)</span>
+            <strong style="font-size:1.4rem;">${pct}%</strong> <span class="muted">(${s.attended}/${s.total} classes)</span>
             <div class="progress-bar">
               <div class="progress-fill ${pct < 75 ? "low" : ""}" style="width:${pct}%"></div>
             </div>
-            <p class="muted" style="margin-bottom:0.75rem;">${statusMsg}</p>
+            <p class="muted" style="margin-bottom:0.85rem;">${statusMsg}</p>
             <div style="display:flex;gap:0.5rem;">
-              <button class="btn btn-primary" onclick="markClass(${s.id}, true)">+ Present</button>
-              <button class="btn btn-secondary" onclick="markClass(${s.id}, false)">+ Absent</button>
+              <button class="btn btn-primary btn-sm" onclick="markClass(${s.id}, true)">+ Present</button>
+              <button class="btn btn-ghost btn-sm" onclick="markClass(${s.id}, false)">+ Absent</button>
             </div>
           </div>`;
       }).join("")
     : `<p class="muted">No subjects added yet.</p>`;
+}
+
+function renderTimetable() {
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const grid = document.getElementById("timetableGrid");
+  grid.innerHTML = days.map(day => {
+    const slots = state.timetable.filter(s => s.day === day);
+    return `
+      <div class="card" style="margin-bottom:0;">
+        <h3>${day}</h3>
+        ${slots.length
+          ? slots.map(sl => `
+              <div class="tt-slot">
+                <div>
+                  <strong>${sl.subject}</strong><br/>
+                  <small class="muted">⏰ ${sl.time} • 📍 ${sl.room}</small>
+                </div>
+                <button class="btn btn-danger-ghost btn-sm" onclick="deleteSlot(${sl.id})">✕</button>
+              </div>`).join("")
+          : `<p class="muted" style="margin-top:0.5rem;">No classes scheduled</p>`}
+      </div>`;
+  }).join("");
 }
 
 function renderSGPA() {
@@ -186,7 +250,7 @@ function renderSGPA() {
 
   container.innerHTML = state.subjects.map(s => `
     <div class="sgpa-row">
-      <span>${s.name} (${s.credits} cr)</span>
+      <span><strong>${s.name}</strong> <small class="muted">(${s.credits} cr)</small></span>
       <select onchange="updateGrade(${s.id}, this.value)">
         ${[10, 9, 8, 7, 6, 5, 4, 0].map(gp =>
           `<option value="${gp}" ${s.gradePoint === gp ? "selected" : ""}>${gp} GP</option>`
@@ -208,6 +272,7 @@ function updateGrade(id, val) {
   saveState();
 }
 
+// Timer
 let timerSeconds = 25 * 60;
 let timerInterval = null;
 
@@ -216,6 +281,17 @@ function updateTimerDisplay() {
   const s = String(timerSeconds % 60).padStart(2, "0");
   document.getElementById("timerDisplay").textContent = `${m}:${s}`;
 }
+
+document.querySelectorAll(".mode-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerSeconds = Number(btn.dataset.mins) * 60;
+    updateTimerDisplay();
+  });
+});
 
 document.getElementById("startTimerBtn").addEventListener("click", () => {
   if (timerInterval) return;
@@ -226,7 +302,7 @@ document.getElementById("startTimerBtn").addEventListener("click", () => {
     } else {
       clearInterval(timerInterval);
       timerInterval = null;
-      alert("Focus session complete! Take a 5-minute break.");
+      alert("Time is up! Great session.");
     }
   }, 1000);
 });
@@ -239,10 +315,12 @@ document.getElementById("pauseTimerBtn").addEventListener("click", () => {
 document.getElementById("resetTimerBtn").addEventListener("click", () => {
   clearInterval(timerInterval);
   timerInterval = null;
-  timerSeconds = 25 * 60;
+  const activeMins = Number(document.querySelector(".mode-btn.active").dataset.mins);
+  timerSeconds = activeMins * 60;
   updateTimerDisplay();
 });
 
+// Demo Seed
 document.getElementById("seedBtn").addEventListener("click", () => {
   const futureDate = offset => {
     const d = new Date();
@@ -251,24 +329,30 @@ document.getElementById("seedBtn").addEventListener("click", () => {
   };
   state = {
     tasks: [
-      { id: 1, title: "Web Dev Sem-End Project Demo", subject: "Web Technologies", type: "Project", priority: "High", date: futureDate(4), completed: false },
-      { id: 2, title: "DBMS Normalization Assignment", subject: "DBMS", type: "Assignment", priority: "Medium", date: futureDate(2), completed: false },
+      { id: 1, title: "Web Dev Sem-End Project Live Demo", subject: "Web Technologies", type: "Project", priority: "High", date: futureDate(4), completed: false },
+      { id: 2, title: "DBMS Normalization & SQL Lab", subject: "DBMS", type: "Assignment", priority: "Medium", date: futureDate(2), completed: false },
       { id: 3, title: "Operating Systems Sem Exam", subject: "Operating Systems", type: "Exam", priority: "High", date: futureDate(6), completed: false },
-      { id: 4, title: "Computer Networks Lab Manual", subject: "Computer Networks", type: "Assignment", priority: "Low", date: futureDate(-1), completed: true }
+      { id: 4, title: "Computer Networks Socket Program", subject: "Computer Networks", type: "Assignment", priority: "Low", date: futureDate(-1), completed: true }
     ],
     subjects: [
-      { id: 101, name: "Web Technologies", credits: 4, attended: 26, total: 30, gradePoint: 10 },
+      { id: 101, name: "Web Technologies", credits: 4, attended: 27, total: 30, gradePoint: 10 },
       { id: 102, name: "DBMS", credits: 4, attended: 21, total: 30, gradePoint: 9 },
       { id: 103, name: "Operating Systems", credits: 3, attended: 24, total: 28, gradePoint: 8 },
-      { id: 104, name: "Computer Networks", credits: 3, attended: 19, total: 26, gradePoint: 9 }
+      { id: 104, name: "Computer Networks", credits: 3, attended: 20, total: 26, gradePoint: 9 }
+    ],
+    timetable: [
+      { id: 201, day: "Monday", time: "09:00 - 10:00", subject: "Web Technologies", room: "LH-204" },
+      { id: 202, day: "Monday", time: "11:00 - 01:00", subject: "DBMS Lab", room: "CS Lab 2" },
+      { id: 203, day: "Wednesday", time: "10:00 - 11:00", subject: "Operating Systems", room: "LH-108" },
+      { id: 204, day: "Friday", time: "02:00 - 04:00", subject: "Web Tech Lab", room: "CS Lab 1" }
     ]
   };
   saveState();
 });
 
 document.getElementById("clearBtn").addEventListener("click", () => {
-  if (confirm("Clear all planner data?")) {
-    state = { tasks: [], subjects: [] };
+  if (confirm("Reset all planner data?")) {
+    state = { tasks: [], subjects: [], timetable: [] };
     saveState();
   }
 });
@@ -277,6 +361,7 @@ function renderAll() {
   renderDashboard();
   renderTasks();
   renderSubjects();
+  renderTimetable();
   renderSGPA();
 }
 
