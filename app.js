@@ -1,11 +1,38 @@
-const STORAGE_KEY = "smart_academic_planner_v2";
+const STORAGE_KEY = "smart_academic_planner_bst_sem1";
 const THEME_KEY = "smart_planner_theme";
 
-let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
-  tasks: [],
-  subjects: [],
-  timetable: []
+const DEFAULT_DEMO_DATA = () => {
+  const futureDate = offset => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return d.toISOString().split("T")[0];
+  };
+  return {
+    tasks: [
+      { id: 1, title: "Web Development - I Sem-End Project Demo", subject: "BTBC123 • Web Dev - I", type: "Project", priority: "High", date: futureDate(4), completed: false },
+      { id: 2, title: "Java Problem Solving Practice Set", subject: "BTBC121 • Java", type: "Assignment", priority: "High", date: futureDate(2), completed: false },
+      { id: 3, title: "Joint Probability & Stats Quiz", subject: "BTBC112 • Maths - I", type: "Exam", priority: "Medium", date: futureDate(5), completed: false },
+      { id: 4, title: "Business Pitch Deck Draft", subject: "BTBC111 • Entrepreneurship", type: "Assignment", priority: "Medium", date: futureDate(6), completed: false },
+      { id: 5, title: "Session 1: HTML Foundations", subject: "BTBC123 • Web Dev - I", type: "Assignment", priority: "Low", date: futureDate(-1), completed: true }
+    ],
+    subjects: [
+      { id: 101, name: "BTBC121: Programming for Problem Solving Using Java", credits: 4, attended: 23, total: 32, gradePoint: 9 },
+      { id: 102, name: "BTBC123: Programming for Web Development - I", credits: 4, attended: 16, total: 18, gradePoint: 10 },
+      { id: 103, name: "BTBC112: Mathematics - I for Data Science", credits: 4, attended: 15, total: 20, gradePoint: 9 },
+      { id: 104, name: "BTBC111: Entrepreneurship Thinking & Business Comm.", credits: 3, attended: 5, total: 7, gradePoint: 8 },
+      { id: 105, name: "BTBC113: Introduction to Agents", credits: 3, attended: 0, total: 0, gradePoint: 9 }
+    ],
+    timetable: [
+      { id: 201, day: "Monday", time: "09:00 AM - 10:30 AM", subject: "BTBC113: Introduction to Agents (AI Foundation)", room: "BST Classroom" },
+      { id: 202, day: "Monday", time: "11:00 AM - 01:00 PM", subject: "BTBC121: Programming for Problem Solving (Java)", room: "BST Lab" },
+      { id: 203, day: "Monday", time: "02:00 PM - 04:00 PM", subject: "BTBC123: Programming for Web Development - I", room: "BST Web Lab" },
+      { id: 204, day: "Wednesday", time: "10:00 AM - 12:00 PM", subject: "BTBC112: Mathematics - I for Data Science", room: "BST Lecture Hall" },
+      { id: 205, day: "Friday", time: "02:00 PM - 04:00 PM", subject: "BTBC111: Entrepreneurship Thinking & Business Comm.", room: "BST Seminar Hall" }
+    ]
+  };
 };
+
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || DEFAULT_DEMO_DATA();
 
 // Theme Handling
 const savedTheme = localStorage.getItem(THEME_KEY) || "light";
@@ -20,9 +47,9 @@ themeBtn.addEventListener("click", () => {
   themeBtn.textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
 });
 
-document.getElementById("todayDateLabel").textContent = new Date().toLocaleDateString("en-IN", {
-  weekday: "long", day: "numeric", month: "long", year: "numeric"
-});
+document.getElementById("todayDateLabel").textContent =
+  "Bosscoder School of Technology • Sem 1 • " +
+  new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -134,7 +161,7 @@ function renderDashboard() {
     .filter(t => t.type === "Exam" && daysUntil(t.date) >= 0)
     .sort((a, b) => new Date(a.date) - new Date(b.date));
   document.getElementById("statNextExam").textContent = exams.length
-    ? `${daysUntil(exams[0].date)}d (${exams[0].subject})`
+    ? `${daysUntil(exams[0].date)}d (${exams[0].subject.split("•")[0].trim()})`
     : "None";
 
   const totAtt = state.subjects.reduce((acc, s) => acc + s.attended, 0);
@@ -152,14 +179,14 @@ function renderDashboard() {
     : `<li class="muted">🎉 No urgent deadlines in the next 7 days.</li>`;
 
   const alertList = document.getElementById("attendanceAlertList");
-  const lowSubs = state.subjects.filter(s => (s.attended / s.total) * 100 < 75);
+  const lowSubs = state.subjects.filter(s => s.total > 0 && (s.attended / s.total) * 100 < 75);
   alertList.innerHTML = lowSubs.length
     ? lowSubs.map(s => {
         const pct = Math.round((s.attended / s.total) * 100);
         const needed = Math.ceil((0.75 * s.total - s.attended) / 0.25);
         return `<li><span><strong>${s.name}</strong> (${pct}%)</span><span class="badge badge-High">Attend next ${needed}</span></li>`;
       }).join("")
-    : `<li class="muted">✅ All subjects are safely at or above 75%.</li>`;
+    : `<li class="muted">✅ All active subjects are at or above 75%.</li>`;
 }
 
 function renderTasks() {
@@ -193,20 +220,22 @@ function renderSubjects() {
   const grid = document.getElementById("subjectGrid");
   grid.innerHTML = state.subjects.length
     ? state.subjects.map(s => {
-        const pct = Math.round((s.attended / s.total) * 100);
+        const pct = s.total > 0 ? Math.round((s.attended / s.total) * 100) : 0;
         const bunkable = Math.floor((s.attended - 0.75 * s.total) / 0.75);
-        const statusMsg = pct >= 75
+        const statusMsg = s.total === 0
+          ? `📅 Classes not started yet (0/0)`
+          : pct >= 75
           ? `✅ Safe: can skip ${Math.max(0, bunkable)} class(es)`
           : `⚠️ Shortage: attend next ${Math.ceil((0.75 * s.total - s.attended) / 0.25)} class(es)`;
         return `
           <div class="card" style="margin-bottom:0;">
             <div class="row-between" style="margin-bottom:0.4rem;">
-              <h3>${s.name}</h3>
+              <h3 style="font-size:1rem;">${s.name}</h3>
               <span class="pill" style="background:var(--primary-soft);color:var(--primary);margin:0;">${s.credits} Cr</span>
             </div>
             <strong style="font-size:1.4rem;">${pct}%</strong> <span class="muted">(${s.attended}/${s.total} classes)</span>
             <div class="progress-bar">
-              <div class="progress-fill ${pct < 75 ? "low" : ""}" style="width:${pct}%"></div>
+              <div class="progress-fill ${s.total > 0 && pct < 75 ? "low" : ""}" style="width:${pct}%"></div>
             </div>
             <p class="muted" style="margin-bottom:0.85rem;">${statusMsg}</p>
             <div style="display:flex;gap:0.5rem;">
@@ -320,33 +349,9 @@ document.getElementById("resetTimerBtn").addEventListener("click", () => {
   updateTimerDisplay();
 });
 
-// Demo Seed
+// Demo Seed & Reset
 document.getElementById("seedBtn").addEventListener("click", () => {
-  const futureDate = offset => {
-    const d = new Date();
-    d.setDate(d.getDate() + offset);
-    return d.toISOString().split("T")[0];
-  };
-  state = {
-    tasks: [
-      { id: 1, title: "Web Dev Sem-End Project Live Demo", subject: "Web Technologies", type: "Project", priority: "High", date: futureDate(4), completed: false },
-      { id: 2, title: "DBMS Normalization & SQL Lab", subject: "DBMS", type: "Assignment", priority: "Medium", date: futureDate(2), completed: false },
-      { id: 3, title: "Operating Systems Sem Exam", subject: "Operating Systems", type: "Exam", priority: "High", date: futureDate(6), completed: false },
-      { id: 4, title: "Computer Networks Socket Program", subject: "Computer Networks", type: "Assignment", priority: "Low", date: futureDate(-1), completed: true }
-    ],
-    subjects: [
-      { id: 101, name: "Web Technologies", credits: 4, attended: 27, total: 30, gradePoint: 10 },
-      { id: 102, name: "DBMS", credits: 4, attended: 21, total: 30, gradePoint: 9 },
-      { id: 103, name: "Operating Systems", credits: 3, attended: 24, total: 28, gradePoint: 8 },
-      { id: 104, name: "Computer Networks", credits: 3, attended: 20, total: 26, gradePoint: 9 }
-    ],
-    timetable: [
-      { id: 201, day: "Monday", time: "09:00 - 10:00", subject: "Web Technologies", room: "LH-204" },
-      { id: 202, day: "Monday", time: "11:00 - 01:00", subject: "DBMS Lab", room: "CS Lab 2" },
-      { id: 203, day: "Wednesday", time: "10:00 - 11:00", subject: "Operating Systems", room: "LH-108" },
-      { id: 204, day: "Friday", time: "02:00 - 04:00", subject: "Web Tech Lab", room: "CS Lab 1" }
-    ]
-  };
+  state = DEFAULT_DEMO_DATA();
   saveState();
 });
 
